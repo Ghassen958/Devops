@@ -19,14 +19,27 @@ pipeline {
             }
         }
 
-        stage('3 - Docker Build') {
+        stage('3 - SonarQube Analysis') {
+            steps {
+                dir('backend') {
+                    withSonarQubeEnv('SonarQube') {
+                        sh '''
+                            mvn sonar:sonar \
+                            -Dsonar.projectKey=devops
+                        '''
+                    }
+                }
+            }
+        }
+
+        stage('4 - Docker Build') {
             steps {
                 echo 'Construction de l image Docker'
                 sh 'docker build -t studentmang-app:latest .'
             }
         }
 
-        stage('4 - Docker Push') {
+        stage('5 - Docker Push') {
             steps {
                 withCredentials([
                     usernamePassword(
@@ -64,7 +77,7 @@ pipeline {
                         <li>Resultat : SUCCESS</li>
                         <li>Projet : appGestionDesProjets</li>
                     </ul>
-                    <p>Le JAR a ete genere et l'image Docker publiee sur Docker Hub.</p>
+                    <p>Le JAR a ete genere, le code analyse et l'image Docker publiee sur Docker Hub.</p>
                     <p><a href="${env.BUILD_URL}">Consulter le build Jenkins</a></p>
                 """
             )
