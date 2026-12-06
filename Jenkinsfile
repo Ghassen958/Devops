@@ -3,6 +3,7 @@ pipeline {
     agent any
 
     stages {
+
         stage('1 - Checkout') {
             steps {
                 echo 'Recuperation du code GitHub'
@@ -10,11 +11,19 @@ pipeline {
             }
         }
 
-        stage('2 - Build et Package') {
+        stage('2 - Build, Tests et JaCoCo') {
             steps {
                 dir('backend') {
-                    echo 'Nettoyage et generation du JAR'
-                    sh 'mvn clean package -DskipTests'
+                    echo 'Nettoyage, compilation et execution des tests'
+
+                    sh 'mvn clean verify'
+
+                    echo 'Verification du rapport JaCoCo'
+
+                    sh '''
+                        test -f target/site/jacoco/jacoco.xml
+                        echo "Rapport JaCoCo genere avec succes"
+                    '''
                 }
             }
         }
@@ -25,7 +34,8 @@ pipeline {
                     withSonarQubeEnv('SonarQube') {
                         sh '''
                             mvn org.sonarsource.scanner.maven:sonar-maven-plugin:5.9.0.7382:sonar \
-                            -Dsonar.projectKey=devops
+                            -Dsonar.projectKey=devops \
+                            -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml
                         '''
                     }
                 }
@@ -77,7 +87,8 @@ pipeline {
                         <li>Resultat : SUCCESS</li>
                         <li>Projet : appGestionDesProjets</li>
                     </ul>
-                    <p>Le JAR a ete genere, le code analyse et l'image Docker publiee sur Docker Hub.</p>
+                    <p>Les tests ont ete executes, le rapport JaCoCo genere,
+                    le code analyse et l'image Docker publiee sur Docker Hub.</p>
                     <p><a href="${env.BUILD_URL}">Consulter le build Jenkins</a></p>
                 """
             )
@@ -106,3 +117,4 @@ pipeline {
         }
     }
 }
+
