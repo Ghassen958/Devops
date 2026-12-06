@@ -24,14 +24,60 @@
           <select [value]="selectedEntrepriseId() ?? ''" (change)="selectedEntrepriseId.set($any($event.target).value ? +$any($event.target).value : null)">
             <option value="">-- Sélectionner une entreprise --</option>
             @for (ent of entreprises(); track ent.id) {
-              <option [value]="ent.id">{{ ent.nom }}</option>
+              <option [value]="ent.id" [selected]="ent.id === selectedEntrepriseId()">{{ ent.nom }}</option>
             }
           </select>
+        </div>
+        <div class="form-group">
+          <label>Projets associés</label>
+          <div style="display: flex; flex-wrap: wrap; gap: 8px; padding-top: 4px;">
+            @for (p of projets(); track p.id) {
+              <label style="display: inline-flex; align-items: center; gap: 6px; text-transform: none; font-weight: 500; color: var(--text);">
+                <input type="checkbox" [checked]="selectedProjetIds().includes(p.id!)" (change)="toggleProjet(p.id!)" />
+                {{ p.sujet }}
+              </label>
+            }
+          </div>
         </div>
       </div>
       <div class="form-actions">
         <button class="btn btn-primary" (click)="save()">{{ editMode() ? 'Mettre à jour' : 'Enregistrer' }}</button>
         <button class="btn btn-secondary" (click)="cancel()">Annuler</button>
+      </div>
+    </div>
+  }
+
+  @if (assignTarget()) {
+    <div class="form-card">
+      <h3 class="form-title">Affectations pour {{ assignTarget()!.nom }}</h3>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Affecter à une entreprise</label>
+          <div style="display: flex; gap: 8px;">
+            <select style="flex: 1;" [value]="assignEntrepriseId() ?? ''" (change)="assignEntrepriseId.set($any($event.target).value ? +$any($event.target).value : null)">
+              <option value="">-- Sélectionner une entreprise --</option>
+              @for (ent of entreprises(); track ent.id) {
+                <option [value]="ent.id" [selected]="ent.id === assignEntrepriseId()">{{ ent.nom }}</option>
+              }
+            </select>
+            <button class="btn btn-primary btn-sm" (click)="assignEntreprise()" [disabled]="!assignEntrepriseId()">Affecter</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Affecter à un projet</label>
+          <div style="display: flex; gap: 8px;">
+            <select style="flex: 1;" [value]="assignProjetId() ?? ''" (change)="assignProjetId.set($any($event.target).value ? +$any($event.target).value : null)">
+              <option value="">-- Sélectionner un projet --</option>
+              @for (p of projets(); track p.id) {
+                <option [value]="p.id" [selected]="p.id === assignProjetId()">{{ p.sujet }}</option>
+              }
+            </select>
+            <button class="btn btn-primary btn-sm" (click)="assignProjet()" [disabled]="!assignProjetId()">Affecter</button>
+          </div>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-secondary" (click)="closeAssign()">Fermer</button>
       </div>
     </div>
   }
@@ -50,6 +96,7 @@
             <th>Nom</th>
             <th>Spécialité</th>
             <th>Entreprise</th>
+            <th>Projets</th>
             <th>Actions</th>
           </tr>
         </thead>
@@ -59,10 +106,22 @@
               <td><span class="badge">{{ e.id }}</span></td>
               <td><strong>{{ e.nom }}</strong></td>
               <td><span class="chip">{{ e.specialite }}</span></td>
-              <td>{{ e.entreprise ? e.entreprise.nom ?? '—' : '—' }}</td>
+              <td>{{ getEntrepriseNom(e.entrepriseId) }}</td>
+              <td>
+                @if ((e.projetIds ?? []).length === 0) {
+                  —
+                } @else {
+                  <div style="display: flex; flex-wrap: wrap; gap: 4px;">
+                    @for (pid of (e.projetIds ?? []); track pid) {
+                      <span class="badge">{{ getProjetSujet(pid) }}</span>
+                    }
+                  </div>
+                }
+              </td>
               <td>
                 <div class="actions">
                   <button class="btn btn-secondary btn-sm" (click)="edit(e)">✏️ Modifier</button>
+                  <button class="btn btn-secondary btn-sm" (click)="openAssign(e)">🔗 Affecter</button>
                   <button class="btn btn-danger btn-sm" (click)="delete(e.id!)">🗑️ Supprimer</button>
                 </div>
               </td>

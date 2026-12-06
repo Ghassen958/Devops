@@ -25,6 +25,10 @@ export class ProjetsDetaillesComponent implements OnInit {
     description: '', technologie: '', coutProvisoire: 0, dateDebut: ''
   });
 
+  assignTarget = signal<ProjetDetaille | null>(null);
+  assignProjetId = signal<number | null>(null);
+  detailItem = signal<ProjetDetaille | null>(null);
+
   ngOnInit() { this.load(); this.loadProjets(); }
 
   load() { this.service.getAll().subscribe(data => this.projetsDetailles.set(data)); }
@@ -34,20 +38,24 @@ export class ProjetsDetaillesComponent implements OnInit {
     this.current.set({ description: '', technologie: '', coutProvisoire: 0, dateDebut: '' });
     this.selectedProjetId.set(null);
     this.editMode.set(false);
+    this.assignTarget.set(null);
+    this.detailItem.set(null);
     this.showForm.set(true);
   }
 
   edit(pd: ProjetDetaille) {
     this.current.set({ ...pd });
-    this.selectedProjetId.set(pd.projet?.id ?? null);
+    this.selectedProjetId.set(pd.projetId ?? null);
     this.editMode.set(true);
+    this.assignTarget.set(null);
+    this.detailItem.set(null);
     this.showForm.set(true);
   }
 
   save() {
     const payload: ProjetDetaille = {
       ...this.current(),
-      projet: this.selectedProjetId() ? { id: this.selectedProjetId()! } : undefined
+      projetId: this.selectedProjetId()
     };
     const obs = this.editMode()
       ? this.service.update(payload)
@@ -64,5 +72,48 @@ export class ProjetsDetaillesComponent implements OnInit {
 
   update(field: keyof ProjetDetaille, value: string | number) {
     this.current.update(c => ({ ...c, [field]: value }));
+  }
+
+  openAssign(pd: ProjetDetaille) {
+    this.showForm.set(false);
+    this.detailItem.set(null);
+    this.assignTarget.set(pd);
+    this.assignProjetId.set(pd.projetId ?? null);
+  }
+
+  closeAssign() {
+    this.assignTarget.set(null);
+  }
+
+  assignProjet() {
+    const target = this.assignTarget();
+    const projId = this.assignProjetId();
+    if (!target?.id || !projId) {
+      return;
+    }
+    this.service.assignToProjet(target.id, projId).subscribe(() => {
+      this.assignTarget.set(null);
+      this.load();
+    });
+  }
+
+  viewDetails(pd: ProjetDetaille) {
+    if (!pd.id) {
+      return;
+    }
+    this.showForm.set(false);
+    this.assignTarget.set(null);
+    this.service.getById(pd.id).subscribe(data => this.detailItem.set(data));
+  }
+
+  closeDetails() {
+    this.detailItem.set(null);
+  }
+
+  getProjetSujet(projetId?: number | null): string {
+    if (projetId == null) {
+      return '—';
+    }
+    return this.projets().find(p => p.id === projetId)?.sujet ?? `#${projetId}`;
   }
 }

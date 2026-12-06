@@ -9,10 +9,16 @@ export class EquipeService {
 
   getAll()              { return this.http.get<Equipe[]>(`${this.api}/all`); }
   getById(id: number)   { return this.http.get<Equipe>(`${this.api}/get/${id}`); }
+  getByEntreprise(entrepriseId: number) {
+    return this.http.get<Equipe[]>(`${this.api}/by-entreprise/${entrepriseId}`);
+  }
   add(e: Equipe)        { return this.http.post<Equipe>(`${this.api}/add`, e); }
   update(e: Equipe)     { return this.http.put<Equipe>(`${this.api}/update`, e); }
   delete(id: number)    { return this.http.delete<void>(`${this.api}/delete/${id}`); }
   assignToEntreprise(equipeId: number, entrepriseId: number) {
     return this.http.put<Equipe>(`${this.api}/assign-entreprise/${equipeId}/${entrepriseId}`, {});
+  }
+  assignToProjet(equipeId: number, projetId: number) {
+    return this.http.put<Equipe>(`${this.api}/assign-projet/${equipeId}/${projetId}`, {});
   }
 }

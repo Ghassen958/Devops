@@ -9,6 +9,9 @@ export class ProjetDetailleService {
 
   getAll()                    { return this.http.get<ProjetDetaille[]>(`${this.api}/all`); }
   getById(id: number)         { return this.http.get<ProjetDetaille>(`${this.api}/get/${id}`); }
+  getByProjet(projetId: number) {
+    return this.http.get<ProjetDetaille[]>(`${this.api}/by-projet/${projetId}`);
+  }
   add(p: ProjetDetaille)      { return this.http.post<ProjetDetaille>(`${this.api}/add`, p); }
   update(p: ProjetDetaille)   { return this.http.put<ProjetDetaille>(`${this.api}/update`, p); }
   delete(id: number)          { return this.http.delete<void>(`${this.api}/delete/${id}`); }
