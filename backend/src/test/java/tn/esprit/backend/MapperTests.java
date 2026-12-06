@@ -24,11 +24,13 @@ import tn.esprit.backend.repository.ProjetRepository;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class MapperTests {
@@ -64,6 +66,24 @@ class MapperTests {
     }
 
     @Test
+    void entrepriseMapperShouldHandleNullsEmptyListsAndUpdate() {
+        assertNull(entrepriseMapper.toDto(null));
+        assertNull(entrepriseMapper.toEntity(null));
+        assertTrue(entrepriseMapper.toDtoList(null).isEmpty());
+        assertTrue(entrepriseMapper.toDtoList(Collections.emptyList()).isEmpty());
+        assertEquals(1, entrepriseMapper.toDtoList(List.of(Entreprise.builder().id(1L).nom("A").build())).size());
+
+        Entreprise existing = Entreprise.builder().id(1L).nom("Old").adresse("OldAddr").build();
+        entrepriseMapper.updateEntityFromDto(null, existing);
+        entrepriseMapper.updateEntityFromDto(EntrepriseDTO.builder().nom("X").build(), null);
+        assertEquals("Old", existing.getNom());
+
+        entrepriseMapper.updateEntityFromDto(EntrepriseDTO.builder().nom("New").adresse("NewAddr").build(), existing);
+        assertEquals("New", existing.getNom());
+        assertEquals("NewAddr", existing.getAdresse());
+    }
+
+    @Test
     void projetMapperShouldMapDtoAndEntity() {
         Projet entity = Projet.builder().id(2L).sujet("CI/CD").build();
         ProjetDTO dto = projetMapper.toDto(entity);
@@ -71,6 +91,27 @@ class MapperTests {
         assertNotNull(dto);
         assertEquals(2L, dto.getId());
         assertEquals("CI/CD", dto.getSujet());
+
+        Projet mapped = projetMapper.toEntity(dto);
+        assertEquals(2L, mapped.getId());
+        assertEquals("CI/CD", mapped.getSujet());
+    }
+
+    @Test
+    void projetMapperShouldHandleNullsEmptyListsAndUpdate() {
+        assertNull(projetMapper.toDto(null));
+        assertNull(projetMapper.toEntity(null));
+        assertTrue(projetMapper.toDtoList(null).isEmpty());
+        assertTrue(projetMapper.toDtoList(Collections.emptyList()).isEmpty());
+        assertEquals(1, projetMapper.toDtoList(List.of(Projet.builder().id(1L).sujet("P").build())).size());
+
+        Projet existing = Projet.builder().id(1L).sujet("Old").build();
+        projetMapper.updateEntityFromDto(null, existing);
+        projetMapper.updateEntityFromDto(ProjetDTO.builder().sujet("X").build(), null);
+        assertEquals("Old", existing.getSujet());
+
+        projetMapper.updateEntityFromDto(ProjetDTO.builder().sujet("New").build(), existing);
+        assertEquals("New", existing.getSujet());
     }
 
     @Test
@@ -106,12 +147,64 @@ class MapperTests {
     }
 
     @Test
-    void equipeMapperShouldThrowNotFoundWhenEntrepriseMissing() {
+    void equipeMapperShouldHandleNullsListsDuplicatesAndUpdateWithProjets() {
+        assertNull(equipeMapper.toDto(null));
+        assertNull(equipeMapper.toEntity(null));
+        assertTrue(equipeMapper.toDtoList(null).isEmpty());
+        assertTrue(equipeMapper.toDtoList(Collections.emptyList()).isEmpty());
+
+        Equipe withoutRelations = Equipe.builder().id(1L).nom("Solo").specialite("QA").build();
+        withoutRelations.setEntreprise(null);
+        withoutRelations.setProjets(null);
+        EquipeDTO soloDto = equipeMapper.toDto(withoutRelations);
+        assertNull(soloDto.getEntrepriseId());
+        assertTrue(soloDto.getProjetIds().isEmpty());
+        assertEquals(1, equipeMapper.toDtoList(List.of(withoutRelations)).size());
+
+        Projet p1 = Projet.builder().id(100L).sujet("P1").build();
+        when(projetRepository.findById(100L)).thenReturn(Optional.of(p1));
+
+        EquipeDTO createDto = EquipeDTO.builder()
+                .nom("Team")
+                .specialite("Dev")
+                .entrepriseId(null)
+                .projetIds(Arrays.asList(100L, null, 100L))
+                .build();
+        Equipe created = equipeMapper.toEntity(createDto);
+        assertNull(created.getEntreprise());
+        assertEquals(1, created.getProjets().size());
+        verifyNoInteractions(entrepriseRepository);
+
+        equipeMapper.updateEntityFromDto(null, created);
+        equipeMapper.updateEntityFromDto(createDto, null);
+        EquipeDTO clearDto = EquipeDTO.builder()
+                .nom("Updated")
+                .specialite("Ops")
+                .entrepriseId(null)
+                .projetIds(Collections.emptyList())
+                .build();
+        equipeMapper.updateEntityFromDto(clearDto, created);
+        assertEquals("Updated", created.getNom());
+        assertTrue(created.getProjets().isEmpty());
+    }
+
+    @Test
+    void equipeMapperShouldThrowNotFoundWhenEntrepriseOrProjetMissing() {
         EquipeDTO dto = EquipeDTO.builder().nom("Team").specialite("QA").entrepriseId(99L).build();
         when(entrepriseRepository.findById(99L)).thenReturn(Optional.empty());
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class, () -> equipeMapper.toEntity(dto));
         assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
+
+        when(projetRepository.findById(404L)).thenReturn(Optional.empty());
+        EquipeDTO missingProjetDto = EquipeDTO.builder()
+                .nom("Team")
+                .specialite("QA")
+                .projetIds(List.of(404L))
+                .build();
+        ResponseStatusException ex2 = assertThrows(ResponseStatusException.class,
+                () -> equipeMapper.toEntity(missingProjetDto));
+        assertEquals(HttpStatus.NOT_FOUND, ex2.getStatusCode());
     }
 
     @Test
@@ -139,5 +232,37 @@ class MapperTests {
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
                 () -> projetDetailleMapper.toEntity(invalidDto));
         assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
+    }
+
+    @Test
+    void projetDetailleMapperShouldHandleNullsListsAndUpdate() {
+        assertNull(projetDetailleMapper.toDto(null));
+        assertNull(projetDetailleMapper.toEntity(null));
+        assertTrue(projetDetailleMapper.toDtoList(null).isEmpty());
+        assertTrue(projetDetailleMapper.toDtoList(Collections.emptyList()).isEmpty());
+
+        ProjetDetaille withoutProjet = ProjetDetaille.builder().id(1L).description("D").build();
+        assertNull(projetDetailleMapper.toDto(withoutProjet).getProjetId());
+        assertEquals(1, projetDetailleMapper.toDtoList(List.of(withoutProjet)).size());
+
+        ProjetDetailleDTO noProjetDto = ProjetDetailleDTO.builder().description("D2").projetId(null).build();
+        ProjetDetaille created = projetDetailleMapper.toEntity(noProjetDto);
+        assertNull(created.getProjet());
+
+        projetDetailleMapper.updateEntityFromDto(null, created);
+        projetDetailleMapper.updateEntityFromDto(noProjetDto, null);
+
+        Projet p = Projet.builder().id(7L).sujet("P7").build();
+        when(projetRepository.findById(7L)).thenReturn(Optional.of(p));
+        ProjetDetailleDTO updateDto = ProjetDetailleDTO.builder()
+                .description("Updated")
+                .technologie("Java")
+                .coutProvisoire(999.0)
+                .dateDebut(LocalDate.of(2026, 3, 1))
+                .projetId(7L)
+                .build();
+        projetDetailleMapper.updateEntityFromDto(updateDto, created);
+        assertEquals("Updated", created.getDescription());
+        assertEquals(7L, created.getProjet().getId());
     }
 }

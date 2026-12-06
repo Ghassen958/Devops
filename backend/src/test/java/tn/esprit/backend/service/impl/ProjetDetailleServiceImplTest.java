@@ -1,4 +1,3 @@
-
 package tn.esprit.backend.service.impl;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -14,10 +13,13 @@ import tn.esprit.backend.entity.ProjetDetaille;
 import tn.esprit.backend.repository.ProjetDetailleRepository;
 import tn.esprit.backend.repository.ProjetRepository;
 
+import java.time.LocalDate;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -37,11 +39,16 @@ class ProjetDetailleServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        projetDetaille = new ProjetDetaille();
-        projetDetaille.setId(1L);
-
         projet = new Projet();
         projet.setId(10L);
+
+        projetDetaille = ProjetDetaille.builder()
+                .id(1L)
+                .description("Cluster")
+                .technologie("Kubernetes")
+                .coutProvisoire(1200.0)
+                .dateDebut(LocalDate.of(2026, 2, 1))
+                .build();
     }
 
     @Test
@@ -67,6 +74,13 @@ class ProjetDetailleServiceImplTest {
                 projetDetailleService.addProjetDetaille(projetDetaille);
 
         assertSame(projet, result.getProjet());
+    }
+
+    @Test
+    void addProjetDetaille_shouldHandleNullResult() {
+        when(projetDetailleRepository.save(null)).thenReturn(null);
+
+        assertNull(projetDetailleService.addProjetDetaille(null));
     }
 
     @Test
@@ -143,7 +157,7 @@ class ProjetDetailleServiceImplTest {
     @Test
     void getAllProjetsDetailles_shouldHandleEmptyList() {
         when(projetDetailleRepository.findAll())
-                .thenReturn(List.of());
+                .thenReturn(Collections.emptyList());
 
         List<ProjetDetaille> result =
                 projetDetailleService.getAllProjetsDetailles();
@@ -168,7 +182,7 @@ class ProjetDetailleServiceImplTest {
     @Test
     void getProjetDetaillesByProjet_shouldHandleEmptyList() {
         when(projetDetailleRepository.findByProjetId(10L))
-                .thenReturn(List.of());
+                .thenReturn(Collections.emptyList());
 
         List<ProjetDetaille> result =
                 projetDetailleService.getProjetDetaillesByProjet(10L);

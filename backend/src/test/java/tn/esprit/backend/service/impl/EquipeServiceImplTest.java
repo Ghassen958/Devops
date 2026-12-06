@@ -1,4 +1,3 @@
-
 package tn.esprit.backend.service.impl;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -17,10 +16,12 @@ import tn.esprit.backend.repository.EquipeRepository;
 import tn.esprit.backend.repository.ProjetRepository;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -65,6 +66,24 @@ class EquipeServiceImplTest {
     }
 
     @Test
+    void addEquipe_shouldInitializePopulatedRelations() {
+        Equipe fullEquipe = Equipe.builder()
+                .nom("Team A")
+                .specialite("Cloud")
+                .entreprise(entreprise)
+                .projets(new ArrayList<>(List.of(projet)))
+                .build();
+        when(equipeRepository.save(fullEquipe)).thenReturn(fullEquipe);
+
+        Equipe result = equipeService.addEquipe(fullEquipe);
+
+        assertSame(fullEquipe, result);
+        assertSame(entreprise, result.getEntreprise());
+        assertEquals(1, result.getProjets().size());
+        verify(equipeRepository).save(fullEquipe);
+    }
+
+    @Test
     void updateEquipe_shouldSaveAndReturnEquipe() {
         when(equipeRepository.save(equipe)).thenReturn(equipe);
 
@@ -72,6 +91,19 @@ class EquipeServiceImplTest {
 
         assertSame(equipe, result);
         verify(equipeRepository).save(equipe);
+    }
+
+    @Test
+    void addAndUpdateEquipe_shouldHandleNullRelationsAndNullResult() {
+        Equipe withoutRelations = Equipe.builder().id(1L).nom("Team B").specialite("Backend").build();
+        withoutRelations.setEntreprise(null);
+        withoutRelations.setProjets(null);
+        when(equipeRepository.save(withoutRelations)).thenReturn(withoutRelations);
+
+        assertSame(withoutRelations, equipeService.updateEquipe(withoutRelations));
+
+        when(equipeRepository.save(null)).thenReturn(null);
+        assertNull(equipeService.addEquipe(null));
     }
 
     @Test
@@ -132,7 +164,7 @@ class EquipeServiceImplTest {
 
     @Test
     void getAllEquipes_shouldHandleEmptyList() {
-        when(equipeRepository.findAll()).thenReturn(List.of());
+        when(equipeRepository.findAll()).thenReturn(Collections.emptyList());
 
         List<Equipe> result = equipeService.getAllEquipes();
 
@@ -144,8 +176,7 @@ class EquipeServiceImplTest {
         when(equipeRepository.findByEntrepriseId(10L))
                 .thenReturn(List.of(equipe));
 
-        List<Equipe> result =
-                equipeService.getEquipesByEntreprise(10L);
+        List<Equipe> result = equipeService.getEquipesByEntreprise(10L);
 
         assertEquals(1, result.size());
         assertSame(equipe, result.get(0));
@@ -154,10 +185,9 @@ class EquipeServiceImplTest {
     @Test
     void getEquipesByEntreprise_shouldHandleEmptyList() {
         when(equipeRepository.findByEntrepriseId(10L))
-                .thenReturn(List.of());
+                .thenReturn(Collections.emptyList());
 
-        List<Equipe> result =
-                equipeService.getEquipesByEntreprise(10L);
+        List<Equipe> result = equipeService.getEquipesByEntreprise(10L);
 
         assertTrue(result.isEmpty());
     }
@@ -170,8 +200,7 @@ class EquipeServiceImplTest {
                 .thenReturn(Optional.of(entreprise));
         when(equipeRepository.save(equipe)).thenReturn(equipe);
 
-        Equipe result =
-                equipeService.assignEquipeToEntreprise(1L, 10L);
+        Equipe result = equipeService.assignEquipeToEntreprise(1L, 10L);
 
         assertSame(entreprise, result.getEntreprise());
         verify(equipeRepository).save(equipe);
@@ -217,8 +246,7 @@ class EquipeServiceImplTest {
                 .thenReturn(Optional.of(projet));
         when(equipeRepository.save(equipe)).thenReturn(equipe);
 
-        Equipe result =
-                equipeService.assignEquipeToProjet(1L, 100L);
+        Equipe result = equipeService.assignEquipeToProjet(1L, 100L);
 
         assertNotNull(result.getProjets());
         assertEquals(1, result.getProjets().size());
@@ -235,8 +263,7 @@ class EquipeServiceImplTest {
                 .thenReturn(Optional.of(projet));
         when(equipeRepository.save(equipe)).thenReturn(equipe);
 
-        Equipe result =
-                equipeService.assignEquipeToProjet(1L, 100L);
+        Equipe result = equipeService.assignEquipeToProjet(1L, 100L);
 
         assertEquals(1, result.getProjets().size());
         assertSame(projet, result.getProjets().get(0));
@@ -253,8 +280,7 @@ class EquipeServiceImplTest {
                 .thenReturn(Optional.of(projet));
         when(equipeRepository.save(equipe)).thenReturn(equipe);
 
-        Equipe result =
-                equipeService.assignEquipeToProjet(1L, 100L);
+        Equipe result = equipeService.assignEquipeToProjet(1L, 100L);
 
         assertEquals(1, result.getProjets().size());
     }
